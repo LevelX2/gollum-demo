@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Einkaufszettel</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --danger: #dc2626;
+      --ok: #16a34a;
+      --border: #e5e7eb;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 1rem;
+    }
+
+    .app {
+      width: min(760px, 100%);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.07);
+      overflow: hidden;
+    }
+
+    .header {
+      padding: 1.25rem;
+      background: linear-gradient(135deg, #1d4ed8, #2563eb);
+      color: white;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 1.4rem;
+    }
+
+    .header p {
+      margin: .35rem 0 0;
+      opacity: 0.9;
+      font-size: .95rem;
+    }
+
+    .content {
+      padding: 1rem;
+      display: grid;
+      gap: 1rem;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: .5rem;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: .8rem .9rem;
+      font-size: .98rem;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: .8rem 1rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .add-btn {
+      background: var(--primary);
+      color: white;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .toolbar .filters {
+      display: flex;
+      gap: .35rem;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: .45rem .75rem;
+      border-radius: 999px;
+      font-size: .9rem;
+    }
+
+    .pill.active {
+      border-color: #bfdbfe;
+      background: #eff6ff;
+      color: #1e40af;
+    }
+
+    .list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: .5rem;
+    }
+
+    .item {
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: .75rem;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: .7rem .75rem;
+      background: #fff;
+    }
+
+    .item.done .label {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .label {
+      font-size: .97rem;
+      word-break: break-word;
+    }
+
+    .item-actions {
+      display: flex;
+      gap: .35rem;
+    }
+
+    .ghost {
+      background: #f9fafb;
+      border: 1px solid var(--border);
+      padding: .45rem .6rem;
+      border-radius: 8px;
+      font-size: .86rem;
+    }
+
+    .danger {
+      color: var(--danger);
+      border-color: #fecaca;
+      background: #fef2f2;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: .9rem;
+    }
+
+    .summary {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: .5rem;
+      flex-wrap: wrap;
+    }
+
+    .clear-done {
+      background: #ecfdf3;
+      color: #166534;
+      border: 1px solid #bbf7d0;
+    }
+
+    @media (max-width: 560px) {
+      .row {
+        grid-template-columns: 1fr;
+      }
+
+      .add-btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" aria-label="Einkaufszettel App">
+    <header class="header">
+      <h1>🛒 Einkaufszettel</h1>
+      <p>Artikel hinzufügen, abhaken und automatisch lokal speichern.</p>
+    </header>
+
+    <section class="content">
+      <form id="add-form" class="row" autocomplete="off">
+        <label for="item-input" class="visually-hidden" style="position:absolute;left:-10000px;">Neuer Artikel</label>
+        <input id="item-input" type="text" placeholder="z. B. Milch, Tomaten, Brot …" maxlength="120" required />
+        <button class="add-btn" type="submit">Hinzufügen</button>
+      </form>
+
+      <div class="toolbar">
+        <div class="filters" role="tablist" aria-label="Filter">
+          <button type="button" class="pill active" data-filter="all">Alle</button>
+          <button type="button" class="pill" data-filter="open">Offen</button>
+          <button type="button" class="pill" data-filter="done">Erledigt</button>
+        </div>
+        <span id="storage-hint" class="muted">Wird im Browser gespeichert.</span>
+      </div>
+
+      <ul id="list" class="list" aria-live="polite"></ul>
+
+      <div class="summary">
+        <span id="summary-text" class="muted">0 Artikel</span>
+        <button id="clear-done" type="button" class="clear-done">Erledigte entfernen</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'shopping_list_items_v1';
+
+    const state = {
+      items: [],
+      filter: 'all',
+    };
+
+    const addForm = document.getElementById('add-form');
+    const itemInput = document.getElementById('item-input');
+    const listEl = document.getElementById('list');
+    const summaryText = document.getElementById('summary-text');
+    const clearDoneBtn = document.getElementById('clear-done');
+    const filterButtons = Array.from(document.querySelectorAll('[data-filter]'));
+
+    function load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) state.items = parsed;
+      } catch {
+        state.items = [];
+      }
+    }
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.items));
+    }
+
+    function addItem(label) {
+      state.items.unshift({
+        id: crypto.randomUUID(),
+        label,
+        done: false,
+      });
+      save();
+      render();
+    }
+
+    function toggleItem(id) {
+      state.items = state.items.map((item) => item.id === id ? { ...item, done: !item.done } : item);
+      save();
+      render();
+    }
+
+    function removeItem(id) {
+      state.items = state.items.filter((item) => item.id !== id);
+      save();
+      render();
+    }
+
+    function editItem(id) {
+      const item = state.items.find((entry) => entry.id === id);
+      if (!item) return;
+      const nextLabel = prompt('Artikel bearbeiten:', item.label);
+      if (nextLabel === null) return;
+      const cleaned = nextLabel.trim();
+      if (!cleaned) return;
+      item.label = cleaned;
+      save();
+      render();
+    }
+
+    function clearDone() {
+      state.items = state.items.filter((item) => !item.done);
+      save();
+      render();
+    }
+
+    function getFilteredItems() {
+      if (state.filter === 'open') return state.items.filter((item) => !item.done);
+      if (state.filter === 'done') return state.items.filter((item) => item.done);
+      return state.items;
+    }
+
+    function updateSummary() {
+      const total = state.items.length;
+      const done = state.items.filter((item) => item.done).length;
+      const open = total - done;
+      summaryText.textContent = `${total} Artikel (${open} offen, ${done} erledigt)`;
+      clearDoneBtn.disabled = done === 0;
+      clearDoneBtn.style.opacity = done === 0 ? .6 : 1;
+      clearDoneBtn.style.cursor = done === 0 ? 'not-allowed' : 'pointer';
+    }
+
+    function render() {
+      const visibleItems = getFilteredItems();
+      listEl.innerHTML = '';
+
+      if (visibleItems.length === 0) {
+        const empty = document.createElement('li');
+        empty.className = 'muted';
+        empty.textContent = state.filter === 'all'
+          ? 'Noch nichts auf dem Einkaufszettel.'
+          : 'Keine passenden Einträge für diesen Filter.';
+        listEl.appendChild(empty);
+      } else {
+        visibleItems.forEach((item) => {
+          const li = document.createElement('li');
+          li.className = `item ${item.done ? 'done' : ''}`;
+
+          const checkbox = document.createElement('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = item.done;
+          checkbox.setAttribute('aria-label', `${item.label} erledigt`);
+          checkbox.addEventListener('change', () => toggleItem(item.id));
+
+          const label = document.createElement('span');
+          label.className = 'label';
+          label.textContent = item.label;
+
+          const actions = document.createElement('div');
+          actions.className = 'item-actions';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'ghost';
+          editBtn.textContent = 'Bearbeiten';
+          editBtn.addEventListener('click', () => editItem(item.id));
+
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'ghost danger';
+          removeBtn.textContent = 'Entfernen';
+          removeBtn.addEventListener('click', () => removeItem(item.id));
+
+          actions.append(editBtn, removeBtn);
+          li.append(checkbox, label, actions);
+          listEl.appendChild(li);
+        });
+      }
+
+      filterButtons.forEach((button) => {
+        button.classList.toggle('active', button.dataset.filter === state.filter);
+      });
+
+      updateSummary();
+    }
+
+    addForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const value = itemInput.value.trim();
+      if (!value) return;
+      addItem(value);
+      itemInput.value = '';
+      itemInput.focus();
+    });
+
+    clearDoneBtn.addEventListener('click', clearDone);
+
+    filterButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        state.filter = button.dataset.filter;
+        render();
+      });
+    });
+
+    load();
+    render();
+  </script>
+</body>
+</html>
